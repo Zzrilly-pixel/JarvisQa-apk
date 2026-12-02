@@ -1,9 +1,5 @@
 name: Android APK
 
-# Builds the Android port (android/) and uploads an installable debug APK as a workflow artifact.
-# No paid service and no secrets are needed: the debug APK is signed by the runner's throw-away debug key.
-# (API keys are never in the build: users type them into the app, which stores them encrypted on the phone.)
-
 on:
   push:
     branches: [main]
@@ -26,6 +22,8 @@ jobs:
     defaults:
       run:
         working-directory: android
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g
     steps:
       - uses: actions/checkout@v4
 
@@ -34,31 +32,45 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # Installs the Android command-line tools and sets ANDROID_HOME.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
         with:
-          accept-license: true
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - uses: gradle/actions/setup-gradle@v4
+      # Belt and braces: accept every SDK license so Gradle never stops to ask.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      # Safety rules, the Live message parser and the rest of the JVM tests. A failure stops the build: no APK from red tests.
+      # Caches ~/.gradle (dependencies, wrapper distribution, build cache).
+      - name: Set up Gradle (with caching)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Make wrapper executable
+        run: chmod +x gradlew
+
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Show the APK
         run: ls -lh app/build/outputs/apk/debug/
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: jarvis-android-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload test reports
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: android-test-reports
           path: android/app/build/reports/tests/
