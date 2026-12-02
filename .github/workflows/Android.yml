@@ -22,8 +22,6 @@ jobs:
     defaults:
       run:
         working-directory: android
-    env:
-      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g
     steps:
       - uses: actions/checkout@v4
 
@@ -32,17 +30,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Installs the Android command-line tools and sets ANDROID_HOME.
-      - name: Set up Android SDK
+      - name: Set up Android SDK (accepts licenses automatically)
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      # Belt and braces: accept every SDK license so Gradle never stops to ask.
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      # Caches ~/.gradle (dependencies, wrapper distribution, build cache).
       - name: Set up Gradle (with caching)
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -56,9 +46,6 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
-
-      - name: Show the APK
-        run: ls -lh app/build/outputs/apk/debug/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
