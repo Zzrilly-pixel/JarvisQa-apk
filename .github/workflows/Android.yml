@@ -15,7 +15,6 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: android
     steps:
       - uses: actions/checkout@v4
 
