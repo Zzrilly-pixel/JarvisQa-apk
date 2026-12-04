@@ -40,7 +40,14 @@ jobs:
       - name: Build debug APK
         shell: bash
         run: |
-          cd android
+          GW="$(find . -name gradlew -not -path '*/node_modules/*' | head -n1)"
+          echo "Found gradlew at: $GW"
+          if [ -z "$GW" ]; then
+            echo "gradlew not found. The android project files were not uploaded to the repository."
+            ls -R | head -50
+            exit 1
+          fi
+          cd "$(dirname "$GW")"
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
@@ -48,5 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-android-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
