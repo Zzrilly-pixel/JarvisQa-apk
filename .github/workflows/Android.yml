@@ -13,8 +13,6 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    defaults:
-      run:
     steps:
       - uses: actions/checkout@v4
 
@@ -23,14 +21,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ubuntu-latest already ships the Android SDK. Just accept all licenses.
       - name: Accept Android SDK licenses
         shell: bash
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           SDKM="$(command -v sdkmanager || true)"
           if [ -z "$SDKM" ]; then SDKM="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n1 || true)"; fi
-          echo "sdkmanager=$SDKM"
           if [ -n "$SDKM" ]; then
             yes | "$SDKM" --licenses > /dev/null || true
             "$SDKM" "platforms;android-34" "build-tools;34.0.0" || true
@@ -42,11 +37,12 @@ jobs:
       - name: Set up Gradle (with caching)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Make wrapper executable
-        run: chmod +x gradlew
-
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        shell: bash
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
